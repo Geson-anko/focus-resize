@@ -1,0 +1,66 @@
+default_language_version:
+  python: python3
+
+ci:
+  autoupdate_commit_msg: "chore: update pre-commit hooks"
+  autofix_commit_msg: "style: pre-commit fixes"
+
+repos:
+  # ===== Basic file checks and formatting =====
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: mixed-line-ending
+
+  # ===== Python =====
+  # We deliberately use a local hook + `uvx ruff` (rather than the official
+  # ruff-pre-commit repo) so the same ruff version resolution is used by both
+  # the dev loop and CI, pinned through uv.
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uvx ruff check --fix
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+      - id: ruff-format
+        name: ruff format
+        entry: uvx ruff format
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+
+  # ===== Rust =====
+  # rustfmt / clippy are invoked as system tools (the rust toolchain is provided
+  # by the environment / CI), matching the justfile's `rust-fmt` / `rust-lint`.
+  - repo: local
+    hooks:
+      - id: cargo-fmt
+        name: cargo fmt
+        entry: cargo fmt --
+        language: system
+        types_or: [rust]
+        require_serial: true
+      - id: cargo-clippy
+        name: cargo clippy
+        # clippy is a whole-crate check, so it must not receive individual file
+        # paths; pass_filenames:false runs it once over all targets.
+        # `--features extension-module` so the pyo3 `mod binding` surface is lint-gated.
+        entry: cargo clippy --all-targets --features extension-module -- -D warnings
+        language: system
+        types_or: [rust]
+        pass_filenames: false
+        require_serial: true
+
+  # ===== Spell checking =====
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.3.0
+    hooks:
+      - id: codespell

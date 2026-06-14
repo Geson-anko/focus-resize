@@ -1,0 +1,42 @@
+# Rust build, format, lint & test for the focus_resize `_core` crate.
+#
+# Scope: the pure-logic Rust layer plus the pyo3 binding crate. The crate is
+# built with crate-type ["cdylib", "rlib"] so `cargo test` exercises the pure
+# modules through the rlib without needing a Python interpreter.
+name: Rust
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Rust toolchain (stable + rustfmt + clippy)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Clippy (deny warnings)
+        # `--features extension-module` so the pyo3 `mod binding` surface is lint-gated
+        # too. The `cargo test` step below deliberately omits the feature so tests link
+        # the pure rlib + libpython normally (the feature there would crash the link).
+        run: cargo clippy --all-targets --features extension-module -- -D warnings
+
+      - name: Run cargo tests
+        run: cargo test
