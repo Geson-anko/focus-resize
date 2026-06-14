@@ -1,0 +1,21 @@
+# pyo3's "extension-module" feature deliberately does NOT link against libpython,
+# so the Python symbols (PyExc_*, PyTuple_*, ...) are left undefined and resolved at
+# runtime by the host interpreter that dlopen()s the extension. That is exactly what
+# we want for the shipped wheel, but it means a bare `cargo build`/`cargo test` that
+# links the cdylib fails with "Undefined symbols" on macOS/Linux.
+#
+# Telling the linker to allow undefined symbols (resolved later via dynamic lookup)
+# makes `cargo build`, `cargo test` and `cargo clippy --all-targets` link cleanly on
+# developer machines and in CI, while maturin still builds the real wheel correctly.
+# This mirrors the flags maturin injects itself.
+[target.x86_64-apple-darwin]
+rustflags = ["-C", "link-arg=-undefined", "-C", "link-arg=dynamic_lookup"]
+
+[target.aarch64-apple-darwin]
+rustflags = ["-C", "link-arg=-undefined", "-C", "link-arg=dynamic_lookup"]
+
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-C", "link-arg=-Wl,--unresolved-symbols=ignore-all"]
+
+[target.aarch64-unknown-linux-gnu]
+rustflags = ["-C", "link-arg=-Wl,--unresolved-symbols=ignore-all"]

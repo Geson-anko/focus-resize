@@ -1,0 +1,58 @@
+[package]
+name = "focus_resize"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "_core"
+# "cdylib" produces the shared library Python imports as `focus_resize._core`.
+# "rlib" lets the pure-logic modules be exercised as a library from `tests/*.rs`.
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# Activated by maturin (see `[tool.maturin] features`) when building the wheel /
+# `maturin develop`. It turns on pyo3's "extension-module", which makes the
+# cdylib skip linking libpython (symbols are resolved at runtime by the host
+# interpreter that dlopen()s the extension).
+#
+# It is DELIBERATELY off for a bare `cargo test` / `cargo bench`: those build
+# standalone binaries (the `tests/*.rs` and `benches/*.rs` harnesses) that link
+# the `_core` rlib. With "extension-module" off, pyo3 links libpython normally,
+# so the pyo3 type-object statics (`_PyBaseObject_Type`, ...) resolve and the
+# release-profile bench/test binaries start without a dyld abort. The pyo3
+# binding surface in `lib.rs` is `#[cfg]`-gated on this feature so the rlib the
+# tests/benches pull in carries only the pure modules.
+extension-module = ["pyo3/extension-module"]
+
+[dependencies]
+# "abi3-py39" tells pyo3 (and maturin) to build using the stable ABI with minimum
+# Python version 3.9. "extension-module" is opt-in via the crate feature above.
+pyo3 = { version = "0.22.4", features = ["abi3-py39"] }
+numpy = "0.22"
+# "rayon" enables ndarray::parallel (the ndarray <-> rayon bridge) used to
+# parallelize the per-row grid build and bilinear sampling.
+ndarray = { version = "0.16", features = ["rayon"] }
+rayon = "1"
+
+[dev-dependencies]
+criterion = "0.5"
+approx = "0.5"
+
+# Criterion uses its own harness (not libtest), so `harness = false`. The body
+# lives in `benches/throughput.rs` (owned by the test-author); this entry only
+# declares the harness so `cargo bench` discovers it.
+[[bench]]
+name = "throughput"
+harness = false
+
+# `just build` runs `maturin develop` in the dev profile, and `just run` then
+# benchmarks the resulting extension against the NumPy POC. An unoptimized dev
+# build is ~40x slower and would fail the throughput gate, so optimize the dev
+# profile (keeping debug assertions / overflow checks for correctness). Release
+# stays the fastest for wheels and `cargo bench`.
+[profile.dev]
+opt-level = 3
+
+[profile.release]
+lto = true
+codegen-units = 1

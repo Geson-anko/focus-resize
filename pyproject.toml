@@ -1,0 +1,75 @@
+[project]
+name = "focus-resize"
+version = "0.1.0"
+description = "Rust-accelerated foveated resize: keep a focus disk at 1:1 and exponentially compress the periphery."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "GesonAnko" }]
+dependencies = ["numpy>=2.0"]
+classifiers = [
+    "Typing :: Typed",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering",
+]
+
+[project.optional-dependencies]
+ui = ["matplotlib>=3.8", "pillow>=10"]
+
+[dependency-groups]
+dev = [
+    "maturin>=1.7,<2.0",
+    "pytest>=8",
+    "pytest-benchmark>=5",
+    "pyright>=1.1.390",
+    "ruff>=0.6",
+    "numpy>=2.0",
+    "matplotlib>=3.8",
+    "pillow>=10",
+]
+
+[tool.maturin]
+module-name = "focus_resize._core"
+python-packages = ["focus_resize"]
+python-source = "src"
+# Enable pyo3's "extension-module" only for the wheel / `maturin develop` build.
+# A bare `cargo test` / `cargo bench` omits it so pyo3 links libpython and the
+# standalone harness binaries resolve the pyo3 type-object statics at load.
+features = ["extension-module"]
+
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[tool.pytest.ini_options]
+addopts = "--color=yes --strict-markers --durations=10"
+testpaths = "tests"
+markers = [
+    "benchmark: throughput benchmarks (pytest-benchmark, end-to-end through the binding)",
+    "parity: matches the NumPy POC reference within tolerance",
+    "api_contract: pins the public surface (__all__, public signatures)",
+]
+
+[tool.pyright]
+pythonVersion = "3.12"
+strict = ["src/focus_resize"]
+# `focus_resize_poc` is the NumPy reference oracle (test-only, not shipped); it is
+# not part of the type-checked production surface.
+exclude = ["tests/", "**/.venv", "focus_resize_poc/"]
+reportMissingTypeStubs = false
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+
+[tool.ruff.lint.isort]
+combine-as-imports = true
